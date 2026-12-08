@@ -11,7 +11,7 @@
   var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   var MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  var SOURCES = { google: 'Google', moteurs: 'Autres moteurs', fiche: 'Fiche Google du magasin', facebook: 'Facebook', instagram: 'Instagram', qr: 'QR code ou NFC du magasin', direct: 'Adresse tapée, favori', autre: 'Autres sites' };
+  var SOURCES = { google: 'Google', moteurs: 'Autres moteurs', fiche: 'Fiche Google du magasin', facebook: 'Facebook', instagram: 'Instagram', qr: 'QR code du présentoir', nfc: 'Puce NFC du présentoir', direct: 'Adresse tapée, favori', autre: 'Autres sites' };
   var PERIODES = [[7, '7 jours'], [30, '30 jours'], [365, '12 mois']];
 
   var ctx = null, D = null, periode = 30, chargement = false;
@@ -214,7 +214,14 @@
       Object.keys(t).sort(function (a, b) { return t[b] - t[a]; }).map(function (s) {
         var pc = Math.round(t[s] / tot * 100);
         return '<li><span class="b-src-nom">' + esc(SOURCES[s] || s) + '</span><span class="b-src-pc">' + pc +' %</span><span class="b-src-barre"><span style="width:' + Math.max(2, pc) + '%"></span></span></li>';
-      }).join('') + '</ul></section>';
+      }).join('') + '</ul>' + presentoir(t) + '</section>';
+  }
+  // Présentoir du comptoir (page /avis) : scans par QR code et par puce NFC, et combien sont passés sur le site au lieu d’aller sur Google
+  function presentoir(t) {
+    var qr = t.qr || 0, nfc = t.nfc || 0, site = D.presentoirSite && D.presentoirSite[periode] || 0;
+    if (!qr && !nfc) return '';
+    return '<p class="b-note">Présentoir du comptoir : <strong>' + nb(qr + nfc) + ' scan' + (qr + nfc > 1 ? 's' : '') + '</strong> (QR code ' + nb(qr) + ', puce NFC ' + nb(nfc) + ')' +
+      (site ? ', dont ' + nb(site) + ' passé' + (site > 1 ? 's' : '') + ' sur le site' : '') + '. Les autres sont partis vers la page d’avis Google (sans garantie qu’ils l’aient écrit).</p>';
   }
   function blocDemandes(k) {
     var l = (ctx.demandes() || []).filter(function (d) {
@@ -303,7 +310,7 @@
     for (var i = 399; i >= 0; i--) {
       var d = plus(a, -i), j = iso(d), dow = d.getDay(), croissance = 1 + (399 - i) / 400;
       var v = Math.round((dow === 0 || dow === 1 ? 18 : dow === 6 ? 55 : 35) * croissance * (0.7 + hasard() * 0.6));
-      r.visites.push({ d: j, v: v, p: Math.round(v * 3.4), s: { google: Math.round(v * .48), fiche: Math.round(v * .22), direct: Math.round(v * .17), facebook: Math.round(v * .08), autre: Math.round(v * .05) } });
+      r.visites.push({ d: j, v: v, p: Math.round(v * 3.4), s: { google: Math.round(v * .48), fiche: Math.round(v * .22), direct: Math.round(v * .17), facebook: Math.round(v * .08), qr: Math.round(v * .03), nfc: Math.round(v * .02), autre: Math.round(v * .05) } });
       if (dow > 1 && hasard() < 0.22 && vendables.length) {
         var it = vendables[Math.floor(hasard() * vendables.length)];
         r.ventes.push({ d: j, id: it.id, nom: it.nom, marque: it.marque, cat: it.categorie, etat: it.etat, prix: it.prix, resa: hasard() < 0.3, jours: Math.floor(hasard() * 60) });
@@ -312,6 +319,7 @@
       if (hasard() < 0.06) r.demandes.push({ d: j, t: 'commande' });
     }
     [7, 30, 365].forEach(function (n) {
+      r.presentoirSite = r.presentoirSite || {}; r.presentoirSite[n] = Math.round(n / 7);
       r.pages[n] = stock.slice(0, 8).map(function (it, k) { return ['fiche:' + it.id, Math.round((80 - k * 9) * n / 30 + 3)]; });
     });
     return r;

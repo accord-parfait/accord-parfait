@@ -1089,7 +1089,7 @@ var VENTES = 'Ventes';
 var COLONNES_VENTES = ['date', 'id', 'nom', 'marque', 'categorie', 'etat', 'prix', 'reservation', 'jours_en_rayon'];
 var VISITES = 'Visites';
 var COLONNES_VISITES = ['date', 'visiteurs', 'pages_vues', 'sources', 'pages'];
-var SOURCES = ['google', 'moteurs', 'fiche', 'facebook', 'instagram', 'qr', 'direct', 'autre'];
+var SOURCES = ['google', 'moteurs', 'fiche', 'facebook', 'instagram', 'qr', 'nfc', 'direct', 'autre'];  // qr / nfc : présentoir du comptoir (page /avis)
 var VENTES_DEPUIS = '2026-12-04';  // les 13 « vendu » saisis les 1er et 2/12/2026 sont des ventes d’avant le site : hors bilan
 var PAGES_MAX = 80;       // pages différentes suivies par jour (au-delà : « autres ») : la propriété VISITES_JOUR tient en 9 Ko
 var BILAN_JOURS = 400;    // historique envoyé à l’écran Bilan
@@ -1185,11 +1185,12 @@ function donneesBilan_() {
   if (j && j.d) { r.visites.push({ d: j.d, v: j.v || 0, p: j.p || 0, s: j.s || {} }); pages.push({ d: j.d, pg: j.pg || {} }); }
   // Pages les plus vues, déjà additionnées pour chaque période de l’écran (7 jours, 30 jours, 12 mois)
   var a = auj_();
-  r.pages = {};
+  r.pages = {}; r.presentoirSite = {};
   [7, 30, 365].forEach(function (n) {
     var debut = Utilities.formatDate(new Date(Date.now() - (n - 1) * 864e5), 'Europe/Paris', 'yyyy-MM-dd'), t = {};
     pages.forEach(function (x) { if (x.d >= debut && x.d <= a) Object.keys(x.pg).forEach(function (k) { t[k] = (t[k] || 0) + Number(x.pg[k]); }); });
     r.pages[n] = Object.keys(t).map(function (k) { return [k, t[k]]; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, 30);
+    r.presentoirSite[n] = t['presentoir-site'] || 0;   // clients du présentoir passés sur le site (lien « Voir le site du magasin » de /avis)
   });
   var fd = ss.getSheetByName(DEMANDES);
   if (fd && fd.getLastRow() >= 2) fd.getRange(2, 1, fd.getLastRow() - 1, 2).getValues().forEach(function (l) {
@@ -1256,8 +1257,10 @@ function texteBilan_(cle) {
   else {
     l.push('- ' + nb(nv) + ' visiteurs' + (visAv.length && nvAv ? ' (' + nomAvant + ' : ' + nb(nvAv) + ', ' + (nv >= nvAv ? '+' : '−') + Math.abs(Math.round((nv - nvAv) / nvAv * 100)) + ' %)' : ''));
     var src = {}; vis.forEach(function (x) { Object.keys(x.s || {}).forEach(function (k) { src[k] = (src[k] || 0) + Number(x.s[k]); }); });
-    var noms = { google: 'Google', moteurs: 'autres moteurs', fiche: 'fiche Google du magasin', facebook: 'Facebook', instagram: 'Instagram', qr: 'QR code ou NFC du magasin', direct: 'adresse tapée ou favori', autre: 'autres sites' };
+    var noms = { google: 'Google', moteurs: 'autres moteurs', fiche: 'fiche Google du magasin', facebook: 'Facebook', instagram: 'Instagram', qr: 'QR code du présentoir', nfc: 'puce NFC du présentoir', direct: 'adresse tapée ou favori', autre: 'autres sites' };
     var tot = Object.keys(src).reduce(function (t, k) { return t + src[k]; }, 0);
+    var scans = (src.qr || 0) + (src.nfc || 0);
+    if (scans) l.push('- Présentoir du comptoir : ' + pluriel_(scans, 'scan', 'scans') + ' (QR code ' + (src.qr || 0) + ', puce NFC ' + (src.nfc || 0) + ')');
     if (tot) l.push('- D’où ils viennent : ' + Object.keys(src).sort(function (x, y) { return src[y] - src[x]; }).slice(0, 3).map(function (k) { return (noms[k] || k) + ' ' + Math.round(src[k] / tot * 100) + ' %'; }).join(', '));
   }
   var dem = b.demandes.filter(function (x) { return dans(x, cle); });

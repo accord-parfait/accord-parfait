@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Votre avis compte — L’Accord Parfait, Reims</title>
 <!-- Page de passage du QR code et de la puce NFC du présentoir (accord-parfait.fr/avis?src=qr ou ?src=nfc) :
-     compte la visite (provenance « QR code ou NFC du magasin » dans Mon bilan), puis ouvre la page « Écrire un avis » de la fiche Google.
+     compte la visite (provenance « QR code du présentoir » ou « Puce NFC du présentoir » dans Mon bilan), puis ouvre la page « Écrire un avis » de la fiche Google.
      Place ID du magasin trouvé avec le Place ID Finder de Google (5 rue Gambetta, Reims). -->
 <link rel="icon" href="img/logo.webp">
 <style>
@@ -25,24 +25,31 @@
   <h1>Merci !</h1>
   <p>On vous emmène vers la page Google de L’Accord Parfait pour laisser votre avis.</p>
   <a class="btn" id="avis" href="https://search.google.com/local/writereview?placeid=ChIJL8lVdFJ06UcRPWCB4520z9c">Laisser mon avis sur Google</a>
-  <p><a class="lien" href="index.html">Voir le site du magasin</a></p>
+  <p><a class="lien" id="site" href="index.html">Voir le site du magasin</a></p>
 </main>
-<script src="js/config.js?v=67"></script>
+<script src="js/config.js?v=68"></script>
 <script>
 (function () {
   var lien = document.getElementById('avis').href;
-  var CFG = window.CONFIG || {};
+  var CFG = window.CONFIG || {}, compter = false;
   try {
     var local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     var robot = /bot|crawl|spider|slurp|preview|lighthouse|headless/i.test(navigator.userAgent) || navigator.webdriver;
-    if (CFG.API_URL && !local && !robot && !localStorage.getItem('ap-pas-compter')) {
+    compter = CFG.API_URL && !local && !robot && !localStorage.getItem('ap-pas-compter');
+    if (compter) {
+      var src = /^nfc/i.test(new URLSearchParams(location.search).get('src') || '') ? 'nfc' : 'qr';
       var nouvelle = !sessionStorage.getItem('ap-visite');
       sessionStorage.setItem('ap-visite', '1');
-      fetch(CFG.API_URL + '?action=vu&p=avis&n=' + (nouvelle ? 1 : 0) + (nouvelle ? '&s=qr' : ''), { keepalive: true, credentials: 'omit' }).catch(function () {});
+      fetch(CFG.API_URL + '?action=vu&p=avis&n=' + (nouvelle ? 1 : 0) + (nouvelle ? '&s=' + src : ''), { keepalive: true, credentials: 'omit' }).catch(function () {});
     }
   } catch (e) {}
   // Petite pause : le temps de lire « Merci » et d’envoyer le compteur
-  setTimeout(function () { location.replace(lien); }, 2500);
+  var minuteur = setTimeout(function () { location.replace(lien); }, 2500);
+  // « Voir le site du magasin » : pas de départ vers Google, et on compte ce choix (« dont N passés sur le site » dans Mon bilan)
+  document.getElementById('site').addEventListener('click', function () {
+    clearTimeout(minuteur);
+    if (compter) try { fetch(CFG.API_URL + '?action=vu&p=presentoir-site&n=0', { keepalive: true, credentials: 'omit' }).catch(function () {}); } catch (e) {}
+  });
 })();
 </script>
 </body>
